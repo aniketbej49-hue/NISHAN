@@ -1,0 +1,191 @@
+<div class="studio-shell" [class.bright-code]="uiTheme === 'light'">
+  <header class="studio-header">
+    <div class="brand-lockup">
+      <div class="brand-mark">N</div>
+      <div>
+        <div class="brand-title">Nishan Code Editor</div>
+        <div class="brand-tagline">Build logic, test edge cases, master every language</div>
+      </div>
+    </div>
+
+    <nav class="mode-pill-group" aria-label="Workspace mode">
+      <button
+        type="button"
+        class="mode-btn"
+        [class.active]="mode === 'PRACTICE'"
+        (click)="switchMode('PRACTICE')">
+        Free Sandbox
+      </button>
+      <button
+        type="button"
+        class="mode-btn"
+        [class.active]="mode === 'PROBLEM'"
+        (click)="switchMode('PROBLEM')">
+        Challenge Arena
+      </button>
+    </nav>
+
+    <div class="action-cluster">
+      <div class="select-wrap">
+        <span class="mini-tag">Language</span>
+        <select
+          class="studio-select"
+          [ngModel]="selectedLanguage"
+          (ngModelChange)="onLanguageChange($event)">
+          <option *ngFor="let lang of languages" [ngValue]="lang">
+            {{ lang.name }}
+          </option>
+        </select>
+      </div>
+
+      <button
+        type="button"
+        class="btn-theme"
+        [title]="uiTheme === 'light' ? 'Switch editor & output to dark' : 'Switch editor & output to bright'"
+        [attr.aria-label]="uiTheme === 'light' ? 'Switch editor & output to dark' : 'Switch editor & output to bright'"
+        (click)="toggleTheme()">
+        <span class="theme-symbol" aria-hidden="true">{{ uiTheme === 'light' ? '☾' : '☀' }}</span>
+      </button>
+
+      <button
+        type="button"
+        class="btn-dry-run"
+        [disabled]="isRunning"
+        (click)="runCode()">
+        {{ isRunning ? 'Executing...' : 'Run Dry-Run' }}
+      </button>
+
+      <button
+        *ngIf="mode === 'PROBLEM'"
+        type="button"
+        class="btn-check"
+        [disabled]="isRunning"
+        (click)="submitCode()">
+        Check Solution
+      </button>
+    </div>
+  </header>
+
+  <main class="studio-grid">
+    <aside class="panel-card sidebar-card">
+      <ng-container *ngIf="mode === 'PROBLEM'">
+        <label class="card-eyebrow">Pick a Challenge</label>
+        <select
+          class="studio-select full-width"
+          [ngModel]="selectedProblem"
+          (ngModelChange)="onProblemChange($event)">
+          <option *ngFor="let p of problems" [ngValue]="p">
+            #{{ p.id }} · {{ p.title }} ({{ p.difficulty }})
+          </option>
+        </select>
+
+        <div *ngIf="selectedProblem" class="challenge-body">
+          <div class="challenge-top">
+            <h2 class="challenge-title">{{ selectedProblem.title }}</h2>
+            <span class="diff-chip" [attr.data-diff]="selectedProblem.difficulty">
+              {{ selectedProblem.difficulty }}
+            </span>
+          </div>
+
+          <p class="challenge-prompt">{{ selectedProblem.statement }}</p>
+
+          <div class="io-sample-block">
+            <div class="sample-label">Example Input</div>
+            <pre class="sample-pre">{{ selectedProblem.sampleInput }}</pre>
+          </div>
+
+          <div class="io-sample-block">
+            <div class="sample-label">Expected Output</div>
+            <pre class="sample-pre">{{ selectedProblem.sampleOutput }}</pre>
+          </div>
+        </div>
+      </ng-container>
+
+      <ng-container *ngIf="mode === 'PRACTICE'">
+        <label class="card-eyebrow">Name This Experiment</label>
+        <input
+          type="text"
+          class="studio-input"
+          placeholder="e.g., Recursion trace or loop practice"
+          [(ngModel)]="practiceTitle" />
+
+        <div class="list-header">
+          <span class="card-eyebrow">Your Saved Attempts</span>
+          <span class="count-pill">{{ practiceHistory.length }}</span>
+        </div>
+
+        <div class="attempt-stack">
+          <button
+            type="button"
+            *ngFor="let item of practiceHistory"
+            class="attempt-card"
+            (click)="loadSavedSnippet(item)">
+            <div class="attempt-row">
+              <span class="attempt-name">{{ item.problemTitle }}</span>
+              <span class="attempt-status" [class.pass]="item.status === 'ACCEPTED'">
+                {{ item.status === 'ACCEPTED' ? 'RAN OK' : item.status }}
+              </span>
+            </div>
+            <div class="attempt-sub">{{ item.languageName }}</div>
+          </button>
+
+          <p *ngIf="practiceHistory.length === 0" class="empty-copy">
+            Run a snippet to save your first attempt here.
+          </p>
+        </div>
+      </ng-container>
+    </aside>
+
+    <section class="right-column">
+      <div class="panel-card editor-card">
+        <div class="editor-strip">
+          <span class="strip-dot"></span>
+          <span class="strip-label">
+            {{ mode === 'PROBLEM' ? 'Solution Draft' : 'Playground Script' }}
+          </span>
+          <span class="strip-hint">Tip: Type snippets like <code>sout</code> or <code>defmain</code> for quick autocomplete</span>
+        </div>
+
+        <div class="monaco-frame">
+          <ngx-monaco-editor
+            style="height: 100%; width: 100%;"
+            [options]="editorOptions"
+            [ngModel]="sourceCode"
+            (ngModelChange)="onSourceCodeChange($event)"
+            (onInit)="onEditorInit()">
+          </ngx-monaco-editor>
+        </div>
+      </div>
+
+      <div class="bottom-split">
+        <div class="panel-card io-card">
+          <label class="card-eyebrow">Test Input (stdin)</label>
+          <textarea
+            class="stdin-area"
+            placeholder="Type sample inputs here before running..."
+            [(ngModel)]="customInput">
+          </textarea>
+        </div>
+
+        <div class="panel-card io-card">
+          <div class="console-top">
+            <label class="card-eyebrow">Program Output</label>
+            <span *ngIf="result" class="verdict-badge" [class.pass]="result.status === 'ACCEPTED'">
+              {{ result.totalTestCases === null && result.status === 'ACCEPTED' ? 'RAN OK' : result.status }}
+              <ng-container *ngIf="result.totalTestCases !== null">
+                · {{ result.passedTestCases }}/{{ result.totalTestCases }} tests
+              </ng-container>
+              <ng-container *ngIf="result.executionTimeMs !== null">
+                · {{ result.executionTimeMs | number:'1.0-1' }} ms
+              </ng-container>
+            </span>
+          </div>
+
+          <pre
+            class="output-screen"
+            [class.has-error]="!!(errorMessage || result?.stderr || result?.compileOutput)">{{ errorMessage || consoleDisplay }}</pre>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
